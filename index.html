@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini E-Commerce Demo</title>
+<style>
+  body { font-family: Arial, sans-serif; background:#f5f6fa; margin:0; padding:20px;}
+  h1 { text-align:center; color:#2c3e50;}
+  section { background:#fff; padding:20px; border-radius:10px; margin-bottom:30px; box-shadow:0 2px 10px rgba(0,0,0,0.1);}
+  .product, .cart-item { display:flex; justify-content:space-between; align-items:center; padding:10px; margin:5px 0; background:#ecf0f1; border-radius:5px;}
+  input, select, button { margin:5px; padding:7px 12px; border-radius:5px; border:1px solid #ccc;}
+  button { background:#3498db; color:#fff; border:none; cursor:pointer; transition:0.3s;}
+  button:hover { background:#2980b9;}
+  #cart-list, #notifications { list-style:none; padding:0; }
+  #notifications li { background:#dff9fb; }
+  .cart-item button { background:#e74c3c; padding:5px 8px; }
+</style>
+</head>
+<body>
+
+<h1>Mini E-Commerce</h1>
+
+<!-- Observer Pattern -->
+<section>
+  <h2>Price Drop Notifications (Observer)</h2>
+  <input type="text" id="username" placeholder="Enter your name">
+  <button onclick="subscribeUser()">Subscribe</button>
+  <ul id="notifications"></ul>
+</section>
+
+<!-- Products Section -->
+<section>
+  <h2>Products</h2>
+  <div id="product-list"></div>
+</section>
+
+<!-- Strategy Pattern -->
+<section>
+  <h2>Payment (Strategy)</h2>
+  <select id="payment-method">
+    <option value="card">Card</option>
+    <option value="upi">UPI</option>
+    <option value="wallet">Wallet</option>
+  </select>
+  <button onclick="pay()">Pay Now</button>
+  <p id="payment-result" style="font-weight:bold; margin-top:10px;"></p>
+</section>
+
+<!-- Command Pattern -->
+<section>
+  <h2>Shopping Cart (Command)</h2>
+  <button onclick="undo()">Undo</button>
+  <button onclick="redo()">Redo</button>
+  <ul id="cart-list"></ul>
+</section>
+
+<script>
+// =================== OBSERVER PATTERN ===================
+class Product {
+  constructor(name, price) {
+    this.name = name;
+    this.price = price;
+    this.subscribers = [];
+  }
+  subscribe(user) { this.subscribers.push(user); }
+  setPrice(newPrice) { this.price = newPrice; this.notify(); }
+  notify() {
+    const list = document.getElementById("notifications");
+    list.innerHTML = '';
+    this.subscribers.forEach(user => {
+      const li = document.createElement('li');
+      li.innerText = `${user.name}, ${this.name} price dropped to ₹${this.price}`;
+      list.appendChild(li);
+    });
+  }
+}
+class User { constructor(name) { this.name = name; } }
+const users = [];
+function subscribeUser() {
+  const username = document.getElementById("username").value.trim();
+  if(!username) return alert("Enter your name!");
+  const user = new User(username);
+  users.push(user);
+  products.forEach(p => p.subscribe(user));
+  alert(`${username} subscribed to all products!`);
+}
+
+// =================== STRATEGY PATTERN ===================
+class PaymentStrategy { pay(amount){} }
+class CardPayment extends PaymentStrategy { pay(amount){ return `Paid ₹${amount} using Card`; } }
+class UPIPayment extends PaymentStrategy { pay(amount){ return `Paid ₹${amount} using UPI`; } }
+class WalletPayment extends PaymentStrategy { pay(amount){ return `Paid ₹${amount} using Wallet`; } }
+
+function pay() {
+  if(cart.items.length===0) return alert("Cart is empty!");
+  const total = cart.items.reduce((a,b)=>a+b.price,0);
+  const method = document.getElementById("payment-method").value;
+  let strategy;
+  if(method==="card") strategy = new CardPayment();
+  else if(method==="upi") strategy = new UPIPayment();
+  else strategy = new WalletPayment();
+  document.getElementById("payment-result").innerText = strategy.pay(total);
+}
+
+// =================== COMMAND PATTERN ===================
+class Cart {
+  constructor(){ this.items=[]; }
+  add(item){ this.items.push(item); this.show(); }
+  remove(item){ const index = this.items.indexOf(item); if(index!==-1) this.items.splice(index,1); this.show(); }
+  show(){
+    const list = document.getElementById("cart-list");
+    list.innerHTML = '';
+    this.items.forEach((i,index)=>{
+      const li = document.createElement('li');
+      li.className = 'cart-item';
+      li.innerHTML = `<span>${i.name} - ₹${i.price}</span> <button onclick="removeItem(${index})">Remove</button>`;
+      list.appendChild(li);
+    });
+  }
+}
+class Command { execute(){} undo(){} }
+class AddItemCommand extends Command { constructor(cart,item){ super(); this.cart=cart; this.item=item; } execute(){ this.cart.add(this.item); } undo(){ this.cart.remove(this.item); } }
+class RemoveItemCommand extends Command { constructor(cart,item){ super(); this.cart=cart; this.item=item; } execute(){ this.cart.remove(this.item); } undo(){ this.cart.add(this.item); } }
+
+const cart = new Cart();
+const history = [];
+let redoStack = [];
+
+function addItemCommand(item){
+  const cmd = new AddItemCommand(cart,item);
+  cmd.execute();
+  history.push(cmd);
+  redoStack=[];
+}
+function removeItem(index){
+  const item = cart.items[index];
+  const cmd = new RemoveItemCommand(cart,item);
+  cmd.execute();
+  history.push(cmd);
+  redoStack=[];
+}
+function undo(){ const cmd = history.pop(); if(cmd){ cmd.undo(); redoStack.push(cmd); } }
+function redo(){ const cmd = redoStack.pop(); if(cmd){ cmd.execute(); history.push(cmd); } }
+
+// =================== PRODUCTS ===================
+const products = [
+  new Product("Laptop",50000),
+  new Product("Phone",20000),
+  new Product("Headphones",2000),
+  new Product("Smartwatch",5000)
+];
+
+function renderProducts() {
+  const container = document.getElementById("product-list");
+  container.innerHTML = '';
+  products.forEach((p,index)=>{
+    const div = document.createElement('div');
+    div.className='product';
+    div.innerHTML = `<span>${p.name} - ₹${p.price}</span>
+                     <button onclick="addItemCommand(products[${index}])">Add to Cart</button>
+                     <button onclick="updateProductPrice(${index})">Drop Price</button>`;
+    container.appendChild(div);
+  });
+}
+
+function updateProductPrice(index){
+  const newPrice = prompt(`Enter new price for ${products[index].name}:`, products[index].price);
+  if(newPrice && !isNaN(newPrice)) products[index].setPrice(parseInt(newPrice));
+}
+
+renderProducts();
+</script>
+
+</body>
+</html>
